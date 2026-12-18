@@ -456,13 +456,22 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def _cmd_ui(args: argparse.Namespace) -> int:
-    from amoe.ui import serve
+    from amoe.ui import cli_port_choice, port_in_use, serve
 
+    port, fallback = cli_port_choice(args.port, 8871, argv=getattr(args, "_raw_argv", None))
     try:
-        serve(host=args.host, port=args.port)
+        serve(host=args.host, port=port, fallback=fallback)
     except ValueError as exc:
         sys.stderr.write(str(exc) + "\nTry: amoe ui\n")
         return 2
+    except OSError as exc:
+        if not port_in_use(exc):
+            raise
+        sys.stderr.write(
+            f"Could not listen on {args.host}:{port}: address already in use "
+            "(by AMOE or another local app).\nTry: amoe ui --port <other port>\n"
+        )
+        return 1
     return 0
 
 
@@ -596,6 +605,7 @@ def main(argv: list[str] | None = None) -> int:
             sys.stdout.write(welcome_text())
         return 0
     args.as_json = as_json
+    args._raw_argv = raw
     try:
         return int(args.func(args))
     except AmoeError as exc:
