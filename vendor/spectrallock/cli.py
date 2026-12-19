@@ -51,6 +51,25 @@ from spectrallock.engine import (
 )
 
 
+def port_number(value: str) -> int:
+    """argparse type for --port: a whole number from 0 to 65535 (0 = OS-picked free port).
+
+    Rejects out-of-range values up front with a usage error (exit 2) instead of
+    letting the bind fail later with OverflowError.
+    """
+    try:
+        port = int(value)
+    except (TypeError, ValueError):
+        raise argparse.ArgumentTypeError(
+            f"port must be a whole number from 0 to 65535 (got {value!r})"
+        ) from None
+    if not 0 <= port <= 65535:
+        raise argparse.ArgumentTypeError(
+            f"port must be a whole number from 0 to 65535 (got {port})"
+        )
+    return port
+
+
 def _overlay_mode(name: str) -> str:
     key = str(name or "").strip().lower().replace("_", "-")
     if key in {"pigment", "restore-pigment", "lost-pigment", "restore-lost-pigment"}:
@@ -191,11 +210,11 @@ def _build_parser() -> SpectralParser:
 
     p_ui = sub.add_parser("ui", help="Serve the local overlay UI on 127.0.0.1.")
     p_ui.add_argument("--host", default="127.0.0.1", help="Loopback host (default 127.0.0.1).")
-    p_ui.add_argument("--port", type=int, default=8861, help="Port (default 8861).")
+    p_ui.add_argument("--port", type=port_number, default=8861, help="Port (default 8861).")
 
     p_serve = sub.add_parser("serve", help="Alias for ui. Bind 127.0.0.1 only.")
     p_serve.add_argument("--host", default="127.0.0.1")
-    p_serve.add_argument("--port", type=int, default=8861)
+    p_serve.add_argument("--port", type=port_number, default=8861)
 
     def _add_unredact_args(p: argparse.ArgumentParser) -> None:
         p.add_argument(

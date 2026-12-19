@@ -42,6 +42,25 @@ from amoe.wheel import (
 from amoe.wrap import invention_card, load_page, paint_only, parse_indices, process, reading_card, write_card
 
 
+def port_number(value: str) -> int:
+    """argparse type for --port: a whole number from 0 to 65535 (0 = OS-picked free port).
+
+    Rejects out-of-range values up front with a usage error (exit 2) instead of
+    letting the bind fail later with OverflowError.
+    """
+    try:
+        port = int(value)
+    except (TypeError, ValueError):
+        raise argparse.ArgumentTypeError(
+            f"port must be a whole number from 0 to 65535 (got {value!r})"
+        ) from None
+    if not 0 <= port <= 65535:
+        raise argparse.ArgumentTypeError(
+            f"port must be a whole number from 0 to 65535 (got {port})"
+        )
+    return port
+
+
 class AmoeParser(argparse.ArgumentParser):
     def error(self, message: str) -> None:
         sys.stderr.write(usage_hint(self.prog, message) + "\n")
@@ -478,7 +497,7 @@ def _cmd_ui(args: argparse.Namespace) -> int:
 def _add_ui(sub: argparse._SubParsersAction, name: str, help_line: str) -> None:
     parser = sub.add_parser(name, help=help_line)
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8871)
+    parser.add_argument("--port", type=port_number, default=8871)
     parser.set_defaults(func=_cmd_ui)
 
 
